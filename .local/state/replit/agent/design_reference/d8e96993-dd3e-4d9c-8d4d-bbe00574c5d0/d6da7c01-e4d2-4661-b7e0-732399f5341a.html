@@ -1,0 +1,398 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Timer - Focus & Productivity</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                borderRadius: {
+                    lg: "var(--radius)",
+                    md: "calc(var(--radius) - 2px)",
+                    sm: "calc(var(--radius) - 4px)",
+                },
+                colors: {
+                    background: "var(--background)",
+                    foreground: "var(--foreground)",
+                    card: {
+                        DEFAULT: "var(--card)",
+                        foreground: "var(--card-foreground)",
+                    },
+                    primary: {
+                        DEFAULT: "var(--primary)",
+                        foreground: "var(--primary-foreground)",
+                    },
+                    secondary: {
+                        DEFAULT: "var(--secondary)",
+                        foreground: "var(--secondary-foreground)",
+                    },
+                    muted: {
+                        DEFAULT: "var(--muted)",
+                        foreground: "var(--muted-foreground)",
+                    },
+                    accent: {
+                        DEFAULT: "var(--accent)",
+                        foreground: "var(--accent-foreground)",
+                    },
+                    border: "var(--border)",
+                    ring: "var(--ring)",
+                }
+            }
+        }
+    };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --background: hsl(0 0% 100%);
+            --foreground: hsl(222.2 84% 4.9%);
+            --card: hsl(0 0% 100%);
+            --card-foreground: hsl(222.2 84% 4.9%);
+            --primary: hsl(0 84% 45%);
+            --primary-foreground: hsl(210 40% 98%);
+            --secondary: hsl(142 71% 45%);
+            --secondary-foreground: hsl(210 40% 98%);
+            --muted: hsl(210 40% 96%);
+            --muted-foreground: hsl(215.4 16.3% 46.9%);
+            --accent: hsl(217.2 91.2% 59.8%);
+            --accent-foreground: hsl(210 40% 98%);
+            --border: hsl(214.3 31.8% 91.4%);
+            --ring: hsl(222.2 84% 4.9%);
+            --radius: 0.5rem;
+            --font-sans: 'Inter', ui-sans-serif, system-ui;
+        }
+
+        .dark {
+            --background: hsl(222.2 84% 4.9%);
+            --foreground: hsl(210 40% 98%);
+            --card: hsl(222.2 84% 4.9%);
+            --card-foreground: hsl(210 40% 98%);
+            --primary: hsl(0 84% 55%);
+            --primary-foreground: hsl(210 40% 98%);
+            --secondary: hsl(142 71% 55%);
+            --secondary-foreground: hsl(210 40% 98%);
+            --muted: hsl(217.2 32.6% 17.5%);
+            --muted-foreground: hsl(215 20.2% 65.1%);
+            --accent: hsl(217.2 91.2% 69.8%);
+            --accent-foreground: hsl(222.2 84% 4.9%);
+            --border: hsl(217.2 32.6% 17.5%);
+            --ring: hsl(212.7 26.8% 83.9%);
+        }
+
+        body {
+            font-family: var(--font-sans);
+        }
+
+        .timer-circle {
+            transform: rotate(-90deg);
+            transition: stroke-dasharray 1s ease-in-out;
+        }
+
+        .pulse-animation {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: .5;
+            }
+        }
+
+        .session-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 0 4px;
+            transition: all 0.3s ease;
+        }
+
+        .session-indicator.completed {
+            background-color: var(--primary);
+        }
+
+        .session-indicator.current {
+            background-color: var(--accent);
+            transform: scale(1.2);
+        }
+
+        .session-indicator.pending {
+            background-color: var(--border);
+        }
+
+        .control-button {
+            transition: all 0.2s ease;
+        }
+
+        .control-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .control-button:active {
+            transform: translateY(0);
+        }
+
+        .settings-panel {
+            transition: all 0.3s ease;
+            max-height: 0;
+            overflow: hidden;
+        }
+
+        .settings-panel.open {
+            max-height: 300px;
+        }
+    </style>
+</head>
+<body class="bg-background text-foreground min-h-screen">
+    <!-- @COMPONENT: PomodoroApp [main application container] -->
+    <div class="min-h-screen bg-gradient-to-br from-background to-muted flex flex-col">
+        
+        <!-- Header -->
+        <!-- @COMPONENT: Header [app title and settings toggle] -->
+        <header class="flex justify-between items-center p-6 max-w-4xl mx-auto w-full">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                    <i class="fas fa-clock text-primary-foreground text-sm"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-foreground">Pomodoro</h1>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <!-- Sound Toggle -->
+                <button data-event="click:toggleSound" class="p-2 rounded-lg bg-card border border-border hover:bg-muted transition-colors">
+                    <i class="fas fa-volume-up text-muted-foreground" data-implementation="Toggle between volume-up and volume-mute icons based on sound state"></i>
+                </button>
+                
+                <!-- Settings Toggle -->
+                <button data-event="click:toggleSettings" class="p-2 rounded-lg bg-card border border-border hover:bg-muted transition-colors">
+                    <i class="fas fa-cog text-muted-foreground"></i>
+                </button>
+            </div>
+        </header>
+        <!-- @END_COMPONENT: Header -->
+
+        <!-- Main Timer Section -->
+        <main class="flex-1 flex flex-col items-center justify-center px-6 pb-12">
+            <div class="max-w-md w-full">
+                
+                <!-- Session Type Display -->
+                <!-- @COMPONENT: SessionType [displays current session type] -->
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl font-bold text-foreground mb-2" data-bind="currentSessionType">Focus Time</h2>
+                    <p class="text-muted-foreground" data-bind="sessionDescription">Stay focused and get things done</p>
+                </div>
+                <!-- @END_COMPONENT: SessionType -->
+
+                <!-- Timer Display -->
+                <!-- @COMPONENT: TimerDisplay [main circular timer with progress] -->
+                <div class="relative w-80 h-80 mx-auto mb-8">
+                    <!-- Circular Progress Background -->
+                    <svg class="w-full h-full" viewBox="0 0 120 120">
+                        <!-- Background Circle -->
+                        <circle cx="60" cy="60" r="54" fill="none" stroke="var(--border)" stroke-width="8"/>
+                        <!-- Progress Circle -->
+                        <circle 
+                            cx="60" cy="60" r="54" 
+                            fill="none" 
+                            stroke="var(--primary)" 
+                            stroke-width="8" 
+                            stroke-linecap="round"
+                            class="timer-circle"
+                            style="stroke-dasharray: 339.292; stroke-dashoffset: 169.646;" 
+                            data-implementation="Calculate stroke-dashoffset based on remaining time percentage"
+                        />
+                    </svg>
+                    
+                    <!-- Timer Text -->
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <div class="text-6xl font-bold text-foreground font-mono" data-bind="timeDisplay">25:00</div>
+                        <div class="text-sm text-muted-foreground mt-2" data-bind="sessionProgress">Session 1 of 4</div>
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: TimerDisplay -->
+
+                <!-- Control Buttons -->
+                <!-- @COMPONENT: ControlButtons [start, pause, reset buttons] -->
+                <div class="flex justify-center space-x-4 mb-8">
+                    <button 
+                        data-event="click:startPause" 
+                        class="control-button bg-primary text-primary-foreground px-8 py-4 rounded-xl font-semibold text-lg hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
+                        data-implementation="Toggle between Start/Pause based on timer state"
+                    >
+                        <i class="fas fa-play mr-2"></i>
+                        <span data-bind="startPauseText">Start</span>
+                    </button>
+                    
+                    <button 
+                        data-event="click:reset" 
+                        class="control-button bg-card border border-border text-foreground px-6 py-4 rounded-xl font-semibold hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+                    >
+                        <i class="fas fa-redo mr-2"></i>
+                        Reset
+                    </button>
+                </div>
+                <!-- @END_COMPONENT: ControlButtons -->
+
+                <!-- Session Indicators -->
+                <!-- @COMPONENT: SessionIndicators [visual representation of pomodoro sessions] -->
+                <div class="flex justify-center items-center mb-8">
+                    <span class="text-sm text-muted-foreground mr-4">Sessions:</span>
+                    <div class="flex">
+                        <!-- @MAP: Array(4).fill(0).map((_, index) => ( -->
+                        <div class="session-indicator completed" data-implementation="Dynamic classes: completed, current, pending based on session state"></div>
+                        <div class="session-indicator current"></div>
+                        <div class="session-indicator pending"></div>
+                        <div class="session-indicator pending"></div>
+                        <!-- @END_MAP )) -->
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: SessionIndicators -->
+
+                <!-- Settings Panel -->
+                <!-- @COMPONENT: SettingsPanel [collapsible settings configuration] -->
+                <div class="settings-panel bg-card border border-border rounded-lg p-6" data-implementation="Toggle visibility based on settings state">
+                    <h3 class="text-lg font-semibold mb-4">Timer Settings</h3>
+                    
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <label class="text-sm font-medium">Focus Time</label>
+                            <div class="flex items-center space-x-2">
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-minus text-xs"></i>
+                                </button>
+                                <span class="w-12 text-center font-mono" data-bind="focusTime">25</span>
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-between items-center">
+                            <label class="text-sm font-medium">Short Break</label>
+                            <div class="flex items-center space-x-2">
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-minus text-xs"></i>
+                                </button>
+                                <span class="w-12 text-center font-mono" data-bind="shortBreakTime">5</span>
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-between items-center">
+                            <label class="text-sm font-medium">Long Break</label>
+                            <div class="flex items-center space-x-2">
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-minus text-xs"></i>
+                                </button>
+                                <span class="w-12 text-center font-mono" data-bind="longBreakTime">15</span>
+                                <button class="w-8 h-8 rounded bg-muted hover:bg-border flex items-center justify-center">
+                                    <i class="fas fa-plus text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: SettingsPanel -->
+
+                <!-- Keyboard Shortcuts Info -->
+                <!-- @COMPONENT: KeyboardShortcuts [helpful shortcuts display] -->
+                <div class="mt-8 p-4 bg-muted/50 rounded-lg">
+                    <h4 class="text-sm font-semibold mb-2">Keyboard Shortcuts</h4>
+                    <div class="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        <div><kbd class="px-2 py-1 bg-card rounded border">Space</kbd> Start/Pause</div>
+                        <div><kbd class="px-2 py-1 bg-card rounded border">R</kbd> Reset</div>
+                        <div><kbd class="px-2 py-1 bg-card rounded border">S</kbd> Settings</div>
+                        <div><kbd class="px-2 py-1 bg-card rounded border">M</kbd> Mute</div>
+                    </div>
+                </div>
+                <!-- @END_COMPONENT: KeyboardShortcuts -->
+
+            </div>
+        </main>
+
+        <!-- Session History -->
+        <!-- @COMPONENT: SessionHistory [completed sessions tracking] -->
+        <footer class="bg-card border-t border-border p-6">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold">Today's Progress</h3>
+                    <span class="text-2xl font-bold text-primary" data-bind="completedSessions">3</span>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-background p-4 rounded-lg border border-border">
+                        <div class="text-2xl font-bold text-primary" data-bind="focusTime">75</div>
+                        <div class="text-sm text-muted-foreground">Minutes Focused</div>
+                    </div>
+                    
+                    <div class="bg-background p-4 rounded-lg border border-border">
+                        <div class="text-2xl font-bold text-secondary" data-bind="breakTime">15</div>
+                        <div class="text-sm text-muted-foreground">Minutes Break</div>
+                    </div>
+                    
+                    <div class="bg-background p-4 rounded-lg border border-border">
+                        <div class="text-2xl font-bold text-accent" data-bind="streak">7</div>
+                        <div class="text-sm text-muted-foreground">Day Streak</div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <!-- @END_COMPONENT: SessionHistory -->
+
+    </div>
+    <!-- @END_COMPONENT: PomodoroApp -->
+
+    <script>
+        // @STATE: isRunning:boolean = false
+        // @STATE: currentTime:number = 1500 (25 minutes in seconds)
+        // @STATE: currentSession:string = 'focus'
+        // @STATE: sessionCount:number = 0
+        // @STATE: isSettingsOpen:boolean = false
+        // @STATE: isSoundEnabled:boolean = true
+
+        (function() {
+            // TODO: Implement timer logic with setInterval
+            // TODO: Add keyboard event listeners for shortcuts
+            // TODO: Implement session switching logic (focus -> short break -> focus -> long break)
+            // TODO: Add audio notification when timer completes
+            // TODO: Implement settings persistence with localStorage
+            // TODO: Add timer state management (running, paused, stopped)
+            
+            // Example keyboard shortcuts implementation structure:
+            document.addEventListener('keydown', function(e) {
+                // TODO: Handle Space, R, S, M keys for timer control
+                // TODO: Prevent default browser behavior for these keys
+            });
+
+            // Example timer tick function structure:
+            function updateTimer() {
+                // TODO: Decrement current time
+                // TODO: Update circular progress based on time remaining
+                // TODO: Update display time in MM:SS format
+                // TODO: Handle session completion and transitions
+            }
+
+            // Example session management:
+            function switchSession(sessionType) {
+                // TODO: Update session type (focus/shortBreak/longBreak)
+                // TODO: Reset timer to appropriate duration
+                // TODO: Update UI colors and text based on session type
+                // TODO: Update session indicators
+            }
+
+            console.log('Pomodoro Timer initialized - Ready for implementation');
+        })();
+    </script>
+</body>
+</html>
